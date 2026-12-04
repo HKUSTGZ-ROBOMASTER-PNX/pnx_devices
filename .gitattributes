@@ -1,0 +1,5 @@
+# Use LF for text files regardless of the local core.autocrlf setting.
+* text=auto eol=lf
+
+# Keep prebuilt static libraries byte-for-byte intact.
+*.a binary

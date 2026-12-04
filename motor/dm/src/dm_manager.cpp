@@ -5,9 +5,8 @@ namespace motor::dm
 bool manager::register_motor(motor& m, bsp::can::handle bus, uint16_t control_id,
     uint16_t feedback_id) noexcept
 {
-    if (bus == bsp::can::handle::none || bus > bsp::can::handle::fdcan3 ||
-        control_id == 0 || control_id > 0x7ff ||
-        feedback_id > 0x7ff || count_ >= 24)
+    if (bus == bsp::can::handle::none || bus > bsp::can::handle::fdcan3 || control_id == 0 ||
+        control_id > 0x7ff || feedback_id > 0x7ff || count_ >= 24)
     {
         return false;
     }
@@ -31,6 +30,7 @@ bool manager::register_motor(motor& m, bsp::can::handle bus, uint16_t control_id
     const auto previous = tx_interrupt_control(TX_INT_DISABLE);
     auto& entry = entries_[count_++];
     entry.ptr = &m;
+    entry.control_id = control_id;
     entry.feedback_id = feedback_id;
     entry.bus = bus;
     tx_interrupt_control(previous);
@@ -102,6 +102,20 @@ bool manager::special(motor& m, special_command command) noexcept
     return false;
 }
 
+pnxtypes::status manager::refresh(motor& m) noexcept
+{
+    for (uint8_t i = 0; i < count_; ++i)
+    {
+        if (entries_[i].ptr == &m)
+        {
+            const auto id = entries_[i].control_id;
+            const uint8_t data[8]{static_cast<uint8_t>(id), static_cast<uint8_t>(id >> 8), 0xCC};
+            return bsp::can::transmit(entries_[i].bus, 0x7FF, data, sizeof(data));
+        }
+    }
+    return pnxtypes::status::invalid_arg;
+}
+
 void manager::update()
 {
     for (uint8_t i = 0; i < count_; ++i)
@@ -113,18 +127,27 @@ void manager::update()
 
 void manager::transmit(uint32_t now_us)
 {
-    for (uint8_t i = 0; i < count_; ++i)
+    const auto first = next_tx_;
+    auto retry = count_;
+    for (uint8_t offset = 0; offset < count_; ++offset)
     {
+        const auto i = static_cast<uint8_t>((first + offset) % count_);
         if (!tx_[i].due(now_us))
         {
             continue;
         }
         const auto frame = entries_[i].ptr->output();
-        if (bsp::can::transmit(entries_[i].bus, frame.id, frame.data, frame.length) ==
-            pnxtypes::status::ok)
+        const auto result = bsp::can::transmit(entries_[i].bus, frame.id, frame.data, frame.length);
+        if (result == pnxtypes::status::ok)
         {
             tx_[i].mark_sent(now_us);
         }
+        else if (result == pnxtypes::status::busy && retry == count_)
+        {
+            // A short hardware FIFO must not indefinitely starve the last registered motor.
+            retry = i;
+        }
     }
+    next_tx_ = retry < count_ ? retry : 0;
 }
 } // namespace motor::dm

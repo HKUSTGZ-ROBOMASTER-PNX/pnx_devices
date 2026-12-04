@@ -19,6 +19,8 @@ public:
         uint16_t feedback_id) noexcept;
     bool receive(bsp::can::handle bus, uint16_t feedback_id, const uint8_t data[8]) noexcept;
     bool update_feedback(motor& m) noexcept;
+    // Request one feedback frame through 0x7FF/0xCC without changing the drive's enable state.
+    pnxtypes::status refresh(motor& m) noexcept;
     bool special(motor& m, special_command command) noexcept;
     void update() override;
 
@@ -45,6 +47,7 @@ private:
     struct entry
     {
         motor* ptr = nullptr;
+        uint16_t control_id = 0;
         uint16_t feedback_id = 0;
         bsp::can::handle bus = bsp::can::handle::none;
         feedback_buffer feedback{};
@@ -54,6 +57,7 @@ private:
     entry entries_[24]{};
     tx_schedule tx_[24]{};
     uint8_t count_ = 0;
+    uint8_t next_tx_ = 0;
     float period_ = 0.001f;
 };
 } // namespace motor::dm
