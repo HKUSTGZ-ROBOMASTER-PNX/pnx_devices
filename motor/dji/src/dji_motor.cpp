@@ -97,9 +97,9 @@ void motor::receive(const uint8_t data[8]) noexcept
     fdb.velocity = float(rpm) * math::two_pi / (60.0f * config_.gear_ratio);
     fdb.temperature = float(data[6]);
     const int16_t raw_current = static_cast<int16_t>((uint16_t(data[4]) << 8) | data[5]);
-    mark_feedback(static_cast<float>(raw_current));
     // Feedback raw current is not calibrated to Nm; retain unknown torque as zero.
     fdb.torque = 0.0f;
     fdb.torque_current_raw = raw_current;
+    mark_feedback();
 }
 } // namespace motor::dji
