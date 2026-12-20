@@ -129,7 +129,7 @@ bool motor::receive(const uint8_t data[8]) noexcept
     mos_temperature_ = data[6];
     rotor_temperature_ = data[7];
     fdb.temperature = mos_temperature_;
-    mark_feedback(fdb.torque);
+    mark_feedback();
     return true;
 }
 

@@ -120,7 +120,13 @@ manager 的 `update()` 已包含健康检查，不要重复调用 `health_tick()
 单独调用电机 `update()` 时检查 `motor::result`，manager 不向上传递该结果。
 位置和速度使用 rad、rad/s；电流、电压命令的原始单位由型号协议决定。
 DM 构造参数 `firmware_mode` 须与电机固件配置一致，特殊指令通过其 manager 的 `special()` 发送。
-离线和堵转状态只用于诊断，不会自动停机，应用负责处理输出。
+离线和堵转状态只用于诊断，不会自动停机，应用负责处理输出。反馈超时由 `set_feedback_timeout()`
+设置，与堵转配置无关。
+堵转检测默认关闭，用 `configure_stall()` 打开。判据是负载电流持续超过 `current_threshold`，
+且位置在 `trigger_time` 内变化不超过 `motion_threshold`。`current_threshold` 的单位由型号决定
+（DM/LK 为 Nm，DJI 为 `fdb.torque_current_raw` 的原始码），没有跨型号可用的默认值，须按电机
+的实际静态电流基线取值。判据假定“推得动就会动”，因此对需要持续输出力矩来克服重力保持位置的
+轴（如俯仰、机械臂）会误判。
 
 ## 遥控器
 

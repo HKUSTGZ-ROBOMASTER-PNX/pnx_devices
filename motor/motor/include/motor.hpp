@@ -76,6 +76,12 @@ public:
         return feedback_age_;
     }
 
+    // Feedback timeout for the offline state; independent of the stall configuration.
+    void set_feedback_timeout(float seconds) noexcept
+    {
+        feedback_timeout_ = seconds;
+    }
+
     // Call once per control cycle; this is diagnostic only, never an automatic shutdown.
     void health_tick(float dt) noexcept
     {
@@ -84,29 +90,34 @@ public:
             return;
         }
         feedback_age_ += dt;
-        const bool blocked = stall_.update(fdb.velocity, feedback_load_, feedback_age_, dt);
-        if (feedback_age_ > stall_.config().feedback_timeout)
+        if (feedback_age_ > feedback_timeout_)
         {
+            stall_.reset();
             motor_state = state::offline;
+            return;
         }
-        else
-        {
-            motor_state = blocked ? state::blocked : state::online;
-        }
+        motor_state = stall_.update(fdb.position, stall_current(), dt) ? state::blocked
+                                                                      : state::online;
     }
 
 protected:
-    void mark_feedback(float load) noexcept
+    void mark_feedback() noexcept
     {
         feedback_age_ = 0.0f;
-        feedback_load_ = load;
         motor_state = state::online;
+    }
+
+    // Load current in the unit of stall_config_t::current_threshold. Models that only report a
+    // raw current, without a calibrated torque, override this.
+    virtual float stall_current() const noexcept
+    {
+        return fdb.torque;
     }
 
 private:
     stall_detector stall_{};
     float feedback_age_ = 1.0e6f;
-    float feedback_load_ = 0.0f;
+    float feedback_timeout_ = 0.1f;
 
     virtual bool supports(mode requested) const noexcept = 0;
     virtual result update() = 0;

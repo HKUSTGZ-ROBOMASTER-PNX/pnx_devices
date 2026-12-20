@@ -97,6 +97,6 @@ void motor::receive(const uint8_t data[8]) noexcept
     fdb.velocity = math::degrees_to_radians(float(speed_dps)) * config_.feedback_velocity_scale;
     fdb.torque = float(raw_torque) * config_.torque_feedback_per_raw;
     fdb.temperature = float(data[1]);
-    mark_feedback(fdb.torque);
+    mark_feedback();
 }
 } // namespace motor::lk

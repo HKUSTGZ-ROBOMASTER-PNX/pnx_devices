@@ -39,6 +39,13 @@ public:
 protected:
     explicit motor(const config_t& config) noexcept;
 
+    // DJI reports a raw torque current only; fdb.torque stays zero without a calibrated torque
+    // constant, so stall detection reads the raw value.
+    float stall_current() const noexcept override
+    {
+        return static_cast<float>(fdb.torque_current_raw);
+    }
+
 private:
     config_t config_;
     int16_t output_ = 0;
